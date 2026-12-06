@@ -79,3 +79,15 @@ def client(db):
         yield c
 
     fastapi_app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def no_real_push(monkeypatch):
+    """A test that reaches the real Firebase sender fails at once, instead of sending a push."""
+
+    def refuse(self, *args, **kwargs):
+        pytest.fail(
+            "A test tried to send a real push notification. Give it a fake client."
+        )
+
+    monkeypatch.setattr("app.services.push.FirebasePushClient.send", refuse)

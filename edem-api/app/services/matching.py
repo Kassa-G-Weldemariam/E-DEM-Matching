@@ -31,7 +31,7 @@ from app.models.donor import Donor
 from app.models.enums import RequestStatus, VerificationStatus
 from app.models.match import Match
 from app.models.user import User
-from app.services.donor_notifications import notify_batch
+from app.services.donor_notifications import add_batch_notifications, notify_batch
 from app.services.matching_rules import (
     DonorCandidate,
     MatchingRules,
@@ -241,6 +241,7 @@ def create_next_batch(
     ]
     db.add_all(matches)
     db.flush()
+    add_batch_notifications(db, blood_request, matches)
     return BatchOutcome(
         BatchStatus.CREATED,
         batch_number=batch_number,
