@@ -11,10 +11,10 @@ NAMES = [
     "DISTANCE_BAND_KM",
 ]
 
-REQUIRED_DEFAULTS = {
-    "DATABASE_URL": "postgresql+psycopg://user:pass@localhost:5432/edem",
-    "TEST_DATABASE_URL": "postgresql+psycopg://user:pass@localhost:5432/edem_test",
-    "JWT_SECRET_KEY": "test-secret-key-at-least-32-characters-long",
+REQUIRED = {
+    "DATABASE_URL": "postgresql+psycopg://user@localhost/db",
+    "TEST_DATABASE_URL": "postgresql+psycopg://user@localhost/db_test",
+    "JWT_SECRET_KEY": "a-test-secret-that-is-long-enough-for-hs256",
 }
 
 
@@ -22,14 +22,13 @@ REQUIRED_DEFAULTS = {
 def clean_env(monkeypatch):
     for name in NAMES:
         monkeypatch.delenv(name, raising=False)
-    for key in REQUIRED_DEFAULTS:
+    for key in REQUIRED:
         monkeypatch.delenv(key, raising=False)
     return monkeypatch
 
 
 def make(**overrides) -> Settings:
-    values = {**REQUIRED_DEFAULTS, **overrides}
-    return Settings(_env_file=None, **values)
+    return Settings(_env_file=None, **{**REQUIRED, **overrides})
 
 
 def test_the_defaults_are_65_90_120_and_a_two_kilometre_band(clean_env):

@@ -60,6 +60,9 @@ def create_blood_request(
 
     if status == RequestStatus.MATCHING_DONORS:
         start_matching_safely(db, blood_request)
+        db.refresh(
+            blood_request
+        )  # matching may have set the batch, or ended the request
     return blood_request
 
 

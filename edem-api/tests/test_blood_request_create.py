@@ -326,7 +326,7 @@ def test_a_critical_request_gets_a_shorter_deadline_than_a_normal_one(client, db
 
 
 def test_a_request_to_an_unavailable_blood_bank_goes_straight_to_matching_over_http(
-    client, db
+    client, db, matching_calls
 ):
     user = make_user(db, UserRole.HOSPITAL)
     make_hospital(

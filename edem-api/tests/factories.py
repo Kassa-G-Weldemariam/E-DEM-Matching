@@ -131,6 +131,11 @@ def make_donor(
     is_available: bool = True,
     last_donation_date: date | None = None,
     full_name: str | None = None,
+    gender: Gender = Gender.FEMALE,
+    latitude: float = LATITUDE,
+    longitude: float = LONGITUDE,
+    date_of_birth: date = date(1995, 1, 1),
+    weight_kg: float = 65.0,
 ) -> Donor:
     """A donor profile (creates the donor user and a blood bank if none are given)."""
     owner = user or make_user(db, UserRole.DONOR)
@@ -148,11 +153,11 @@ def make_donor(
         blood_bank_id=bank.id,
         full_name=full_name or f"Test Donor {next(_counter)}",
         blood_type=blood_type,
-        gender=Gender.FEMALE,
-        date_of_birth=date(1995, 1, 1),
-        weight_kg=65.0,
-        latitude=LATITUDE,
-        longitude=LONGITUDE,
+        gender=gender,
+        date_of_birth=date_of_birth,
+        weight_kg=weight_kg,
+        latitude=latitude,
+        longitude=longitude,
         is_available=is_available,
         last_donation_date=last_donation_date,
         verification_status=verification_status,
