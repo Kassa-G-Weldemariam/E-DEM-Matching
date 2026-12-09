@@ -17,8 +17,8 @@ from app.schemas.donor import (
     DonorProfileResponse,
     DonorProfileUpdate,
 )
+from app.services import donor_responses, request_queries
 from app.services import donors as donor_service
-from app.services import request_queries
 from app.services.ownership import get_match_for_donor
 
 router = APIRouter(prefix="/donors", tags=["Donors"])
@@ -84,3 +84,25 @@ def get_request(match_id: uuid.UUID, donor: CurrentDonor, db: DbSession):
     match = get_match_for_donor(db, match_id, donor)
     entry = request_queries.get_donor_request(db, match, donor)
     return success_response(donor_request_item(entry).model_dump(mode="json"))
+
+
+@router.post("/requests/{match_id}/accept")
+def accept_request(match_id: uuid.UUID, donor: CurrentDonor, db: DbSession):
+    match = get_match_for_donor(db, match_id, donor)
+    match, changed = donor_responses.accept_match(db, donor, match)
+    entry = request_queries.get_donor_request(db, match, donor)
+    message = (
+        "Request accepted. Please go to the hospital"
+        if changed
+        else "You already accepted this request"
+    )
+    return success_response(donor_request_item(entry).model_dump(mode="json"), message)
+
+
+@router.post("/requests/{match_id}/decline")
+def decline_request(match_id: uuid.UUID, donor: CurrentDonor, db: DbSession):
+    match = get_match_for_donor(db, match_id, donor)
+    match, changed = donor_responses.decline_match(db, donor, match)
+    entry = request_queries.get_donor_request(db, match, donor)
+    message = "Request declined" if changed else "You already declined this request"
+    return success_response(donor_request_item(entry).model_dump(mode="json"), message)

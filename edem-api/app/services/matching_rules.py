@@ -15,6 +15,7 @@ Ranking, best first:
     5. the donor id, so ties are always settled the same way
 """
 
+import math
 import uuid
 from collections import Counter
 from collections.abc import Collection, Iterable
@@ -262,3 +263,12 @@ def select_batch(
     if batch_size < 0:
         raise ValueError("batch_size cannot be negative")
     return ranked[:batch_size]
+
+
+def acceptance_cap(units_remaining: int, multiplier: float) -> int:
+    """The most donors that may be on their way at once: units still needed x multiplier, rounded up."""
+    if multiplier < 1:
+        raise ValueError("The acceptance cap multiplier cannot be below 1")
+    needed = max(0, units_remaining)
+    # Round first: 30 * 1.1 is 33.00000000000001 in floating point, which would round UP to 34.
+    return math.ceil(round(needed * multiplier, 9))

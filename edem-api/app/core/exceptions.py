@@ -61,3 +61,10 @@ class InvalidStatusTransitionException(AppException):
         super().__init__(
             message=message, code="INVALID_STATUS_TRANSITION", status_code=409
         )
+
+
+class AcceptanceLimitReachedException(AppException):
+    def __init__(self, message: str = "Enough donors are already on their way"):
+        super().__init__(
+            message=message, code="ACCEPTANCE_LIMIT_REACHED", status_code=409
+        )
