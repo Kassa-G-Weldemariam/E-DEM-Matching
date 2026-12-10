@@ -106,3 +106,17 @@ def decline_request(match_id: uuid.UUID, donor: CurrentDonor, db: DbSession):
     entry = request_queries.get_donor_request(db, match, donor)
     message = "Request declined" if changed else "You already declined this request"
     return success_response(donor_request_item(entry).model_dump(mode="json"), message)
+
+
+@router.post("/requests/{match_id}/withdraw")
+def withdraw_request(match_id: uuid.UUID, donor: CurrentDonor, db: DbSession):
+    """Take back an acceptance (the donor can no longer come). Final: it cannot be accepted again."""
+    match = get_match_for_donor(db, match_id, donor)
+    match, changed = donor_responses.withdraw_match(db, donor, match)
+    entry = request_queries.get_donor_request(db, match, donor)
+    message = (
+        "You withdrew from this request. Thank you for letting us know"
+        if changed
+        else "You already declined or withdrew from this request"
+    )
+    return success_response(donor_request_item(entry).model_dump(mode="json"), message)

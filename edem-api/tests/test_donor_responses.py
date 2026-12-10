@@ -376,7 +376,7 @@ def test_a_donor_who_accepted_cannot_decline(client, db):
     response = respond(client, user, match, "decline")
     assert response.status_code == 409
     assert error_code(response) == "INVALID_STATUS_TRANSITION"
-    assert "accepted" in message_of(response)
+    assert "withdraw" in message_of(response)
     assert status_of(db, match) == M.ACCEPTED
 
 
@@ -399,10 +399,14 @@ def test_declining_still_works_after_the_request_closed(client, db):
     assert status_of(db, match) == M.DECLINED
 
 
-def test_a_suspended_donor_can_still_decline(client, db):
+def test_a_suspended_donor_cannot_decline(client, db):
     user, donor = donor_account(db, verification_status=V.SUSPENDED)
     match = notified(db, open_request(db), donor)
-    assert respond(client, user, match, "decline").status_code == 200
+    response = respond(client, user, match, "decline")
+    assert response.status_code == 403
+    assert error_code(response) == "FORBIDDEN"
+    assert "suspended" in message_of(response)
+    assert status_of(db, match) == M.NOTIFIED
 
 
 def test_declining_does_not_touch_the_request(client, db):
