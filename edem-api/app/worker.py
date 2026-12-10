@@ -48,7 +48,7 @@ def _sweep_once() -> SweepResult:
 async def sweep_deadlines(ctx: dict[str, Any]) -> dict[str, int]:
     """One pass over everything that can time out. Returns plain numbers for the log."""
     result = await asyncio.to_thread(_sweep_once)
-    if result.response_timeouts:
+    if any(asdict(result).values()):
         logger.info("Sweep finished: %s", result)
     return asdict(result)
 

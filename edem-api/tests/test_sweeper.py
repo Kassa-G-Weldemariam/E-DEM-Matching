@@ -269,7 +269,7 @@ def test_an_unexpected_error_on_one_request_does_not_stop_the_others(
 def test_run_sweep_reports_how_many_timeouts_it_processed(db, hospital, matching_calls):
     expired(db, hospital, minutes_ago=3)
     expired(db, hospital, minutes_ago=2)
-    assert run_sweep(db, now=NOW) == SweepResult(response_timeouts=2)
+    assert run_sweep(db, now=NOW).response_timeouts == 2
 
 
 def test_run_sweep_with_nothing_to_do_reports_zero(db, matching_calls):

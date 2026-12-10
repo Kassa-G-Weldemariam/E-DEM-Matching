@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.models.blood_request import BloodRequest
 from app.models.enums import RequestStatus
 from app.services.blood_requests import start_matching_safely
+from app.services.escalation import process_donor_deadlines
 from app.services.request_state import transition_request
 
 logger = logging.getLogger("app.sweeper")
@@ -29,6 +30,7 @@ MAX_REQUESTS_PER_SWEEP = 100
 @dataclass(frozen=True)
 class SweepResult:
     response_timeouts: int = 0
+    donor_escalations: int = 0
 
 
 def process_expired_response_deadlines(
@@ -93,7 +95,15 @@ def process_expired_response_deadlines(
 
 
 def run_sweep(db: Session, *, now: datetime | None = None) -> SweepResult:
-    """One pass over everything that can time out. The worker (Step 4) calls this."""
+    """One pass over everything that can time out. The worker calls this.
+
+    The blood bank timeouts come first. The donor pass then handles the batches whose time has
+    run out, and any request that is in matching_donors with nobody being asked.
+    """
+    moment = now or datetime.now(UTC)
     return SweepResult(
-        response_timeouts=process_expired_response_deadlines(db, now=now)
+        response_timeouts=process_expired_response_deadlines(db, now=moment),
+        donor_escalations=process_donor_deadlines(
+            db, now=moment, limit=MAX_REQUESTS_PER_SWEEP
+        ),
     )

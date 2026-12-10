@@ -299,12 +299,13 @@ def test_start_matching_creates_a_notification_for_every_donor_of_the_first_batc
     }
 
 
-def test_no_notification_is_created_when_nobody_is_eligible(db):
-    blood_request = make_blood_request(
-        db, hospital=make_hospital(db), status=S.MATCHING_DONORS
-    )
+def test_only_the_hospital_is_notified_when_nobody_is_eligible(db):
+    hospital = make_hospital(db)
+    blood_request = make_blood_request(db, hospital=hospital, status=S.MATCHING_DONORS)
     start_matching(db, blood_request, now=NOW)
-    assert count(db, Notification) == 0
+    [row] = db.scalars(select(Notification))
+    assert row.user_id == hospital.user_id
+    assert row.type == "request_unfulfilled"
 
 
 def test_an_empty_batch_adds_nothing(db):

@@ -40,7 +40,7 @@ from app.services.matching_rules import (
     evaluate_candidates,
     select_batch,
 )
-from app.services.request_state import transition_request
+from app.services.request_endings import end_unfulfilled
 
 logger = logging.getLogger("app.matching")
 
@@ -251,13 +251,13 @@ def create_next_batch(
     )
 
 
-def _no_donors_note(radius_km: float, rejections: Counter[Rejection]) -> str:
+def no_donors_note(radius_km: float, rejections: Counter[Rejection]) -> str:
     details = describe_rejections(rejections)
     base = f"No eligible donors within {radius_km:g} km"
     return f"{base} ({details})" if details else base
 
 
-def _notify_safely(
+def notify_batch_safely(
     db: Session, blood_request: BloodRequest, matches: Sequence[Match]
 ) -> None:
     """The matches are already saved, so a notification problem must never undo them."""
@@ -274,7 +274,7 @@ def start_matching(
 
     Safe to call more than once: only the first call creates the batch.
     If nobody is eligible, the request ends as unfulfilled at once (waiting would only delay
-    the hospital).
+    the hospital), and the hospital and the admins are told.
     """
     moment = now or datetime.now(UTC)
     outcome = create_next_batch(db, blood_request.id, now=moment, expected_batch=0)
@@ -288,21 +288,12 @@ def start_matching(
             len(outcome.matches),
             describe_rejections(outcome.rejections) or "none",
         )
-        _notify_safely(db, blood_request, outcome.matches)
+        notify_batch_safely(db, blood_request, outcome.matches)
         return outcome
 
     if outcome.status == BatchStatus.NO_ELIGIBLE_DONORS:
-        note = _no_donors_note(
-            get_settings().MAX_MATCHING_RADIUS_KM, outcome.rejections
-        )
-        ended = transition_request(
-            db,
-            blood_request.id,
-            RequestStatus.MATCHING_DONORS,
-            RequestStatus.UNFULFILLED,
-            note=note,
-            now=moment,
-        )
+        note = no_donors_note(get_settings().MAX_MATCHING_RADIUS_KM, outcome.rejections)
+        ended = end_unfulfilled(db, blood_request, note, now=moment)
         db.commit()
         if ended:
             logger.warning(
