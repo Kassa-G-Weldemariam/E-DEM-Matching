@@ -98,3 +98,13 @@ def get_device_for_user(db: Session, device_id: uuid.UUID, user: User) -> Device
     if device.user_id != user.id:
         raise _not_yours("device")
     return device
+
+
+def get_match_for_request(
+    db: Session, match_id: uuid.UUID, blood_request: BloodRequest
+) -> Match:
+    """A match that belongs to this (already checked) request. A match of another request is not found."""
+    match = _get_or_404(db, Match, match_id, "Match")
+    if match.request_id != blood_request.id:
+        raise NotFoundException("Match not found")
+    return match

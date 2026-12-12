@@ -83,6 +83,9 @@ def worker_db(db, monkeypatch):
     monkeypatch.setattr(
         "app.services.sweeper.process_donor_deadlines", lambda session, **kwargs: 0
     )
+    monkeypatch.setattr(
+        "app.services.sweeper.process_arrival_windows", lambda session, **kwargs: 0
+    )
     return db
 
 
@@ -93,7 +96,7 @@ async def test_the_job_moves_an_expired_request_and_reports_it(worker_db):
         response_deadline=datetime.now(UTC) - timedelta(minutes=1),
     )
     result = await sweep_deadlines({})
-    assert result == {"response_timeouts": 1, "donor_escalations": 0}
+    assert result == {"response_timeouts": 1, "no_shows": 0, "donor_escalations": 0}
     worker_db.refresh(blood_request)
     assert blood_request.status == S.MATCHING_DONORS
 
@@ -104,10 +107,18 @@ async def test_the_job_leaves_a_request_that_has_not_expired(worker_db):
         hospital=make_hospital(worker_db),
         response_deadline=datetime.now(UTC) + timedelta(minutes=5),
     )
-    assert await sweep_deadlines({}) == {"response_timeouts": 0, "donor_escalations": 0}
+    assert await sweep_deadlines({}) == {
+        "response_timeouts": 0,
+        "no_shows": 0,
+        "donor_escalations": 0,
+    }
     worker_db.refresh(blood_request)
     assert blood_request.status == S.PENDING_BLOOD_BANK
 
 
 async def test_the_job_with_nothing_to_do_reports_zero(worker_db):
-    assert await sweep_deadlines({}) == {"response_timeouts": 0, "donor_escalations": 0}
+    assert await sweep_deadlines({}) == {
+        "response_timeouts": 0,
+        "no_shows": 0,
+        "donor_escalations": 0,
+    }

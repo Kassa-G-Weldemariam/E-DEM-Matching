@@ -16,9 +16,9 @@ from app.models.hospital import Hospital
 from app.schemas.blood_request import BloodRequestCreate, BloodRequestResponse
 from app.schemas.hospital import HospitalProfileInput, HospitalProfileResponse
 from app.services import blood_requests as blood_request_service
+from app.services import hospital_actions, request_queries
 from app.services import hospitals as hospital_service
-from app.services import request_queries
-from app.services.ownership import get_request_for_hospital
+from app.services.ownership import get_match_for_request, get_request_for_hospital
 
 router = APIRouter(prefix="/hospitals", tags=["Hospitals"])
 
@@ -123,4 +123,88 @@ def list_request_matches(
             "items": [match_item(entry).model_dump(mode="json") for entry in entries],
             "counts": dict(counts),
         }
+    )
+
+
+def _donor_action_response(
+    db: Session, result: hospital_actions.ActionResult, message: str
+):
+    entry = request_queries.get_request_match(db, result.match.id)
+    return success_response(
+        {
+            "match": match_item(entry).model_dump(mode="json"),
+            "request": BloodRequestResponse.model_validate(
+                result.blood_request
+            ).model_dump(mode="json"),
+        },
+        message,
+    )
+
+
+@router.post("/requests/{request_id}/matches/{match_id}/arrived")
+def mark_donor_arrived(
+    request_id: uuid.UUID,
+    match_id: uuid.UUID,
+    hospital: ApprovedHospital,
+    db: DbSession,
+):
+    blood_request = get_request_for_hospital(db, request_id, hospital)
+    match = get_match_for_request(db, match_id, blood_request)
+    result = hospital_actions.mark_arrived(db, blood_request, match)
+    return _donor_action_response(
+        db,
+        result,
+        "Donor marked as arrived"
+        if result.changed
+        else "This donor was already marked as arrived",
+    )
+
+
+@router.post("/requests/{request_id}/matches/{match_id}/confirm")
+def confirm_donor_donation(
+    request_id: uuid.UUID,
+    match_id: uuid.UUID,
+    hospital: ApprovedHospital,
+    db: DbSession,
+):
+    blood_request = get_request_for_hospital(db, request_id, hospital)
+    match = get_match_for_request(db, match_id, blood_request)
+    result = hospital_actions.confirm_donation(db, hospital, blood_request, match)
+    return _donor_action_response(
+        db,
+        result,
+        "Donation confirmed"
+        if result.changed
+        else "This donation was already confirmed",
+    )
+
+
+@router.post("/requests/{request_id}/matches/{match_id}/defer")
+def defer_donor(
+    request_id: uuid.UUID,
+    match_id: uuid.UUID,
+    hospital: ApprovedHospital,
+    db: DbSession,
+):
+    blood_request = get_request_for_hospital(db, request_id, hospital)
+    match = get_match_for_request(db, match_id, blood_request)
+    result = hospital_actions.defer_match(db, blood_request, match)
+    return _donor_action_response(
+        db,
+        result,
+        "Donor deferred" if result.changed else "This donor was already deferred",
+    )
+
+
+@router.post("/requests/{request_id}/cancel")
+def cancel_blood_request(
+    request_id: uuid.UUID, hospital: ApprovedHospital, db: DbSession
+):
+    blood_request = get_request_for_hospital(db, request_id, hospital)
+    blood_request, changed = hospital_actions.cancel_request(
+        db, hospital, blood_request
+    )
+    return success_response(
+        BloodRequestResponse.model_validate(blood_request).model_dump(mode="json"),
+        "Request cancelled" if changed else "This request was already cancelled",
     )

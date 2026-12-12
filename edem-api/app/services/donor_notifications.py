@@ -34,6 +34,7 @@ from app.services.push import (
     get_push_client,
     send_push_to_user,
 )
+from app.services.request_endings import CloseReason
 
 logger = logging.getLogger("app.donor_notifications")
 
@@ -225,6 +226,143 @@ def notify_batch(
         summary.removed,
         summary.retryable,
         summary.failed,
+        summary.donors_without_devices,
+        summary.donors_not_configured,
+        summary.donors_errored,
+    )
+    return summary
+
+
+# ---------------------------------------------------------- request closed
+
+
+RELEASE_NOTIFICATION_TYPE = "request_closed"
+
+
+def build_release_message(
+    reason: CloseReason, *, blood_type: BloodType, hospital_name: str
+) -> tuple[str, str]:
+    """What a donor who had accepted is told when the request closes. No patient information."""
+    hospital = _shorten(hospital_name, MAX_HOSPITAL_NAME_LENGTH)
+    if reason == CloseReason.FULFILLED:
+        return (
+            "Request closed: enough donors",
+            (
+                f"{hospital} has all the {blood_type.value} blood it needs. "
+                "Thank you for responding, you no longer need to come."
+            ),
+        )
+    return (
+        "Request cancelled",
+        f"{hospital} cancelled its {blood_type.value} request. Thank you for responding, you no longer need to come.",
+    )
+
+
+def add_release_notifications(
+    db: Session,
+    blood_request: BloodRequest,
+    matches: Sequence[Match],
+    reason: CloseReason,
+) -> list[Notification]:
+    """One in-app notification per released donor. Does NOT commit: the caller does."""
+    if not matches:
+        return []
+    title, body = build_release_message(
+        reason,
+        blood_type=blood_request.blood_type,
+        hospital_name=_hospital_name(db, blood_request),
+    )
+    user_ids = _user_ids_of_donors(db, matches)
+    rows = [
+        Notification(
+            user_id=user_ids[match.donor_id],
+            title=title,
+            message=body,
+            type=RELEASE_NOTIFICATION_TYPE,
+            related_request_id=blood_request.id,
+        )
+        for match in matches
+        if match.donor_id in user_ids
+    ]
+    db.add_all(rows)
+    db.flush()
+    return rows
+
+
+def notify_release(
+    db: Session,
+    blood_request: BloodRequest,
+    matches: Sequence[Match],
+    reason: CloseReason,
+    *,
+    client: PushClient | None = None,
+) -> PushSummary:
+    """Push to every device of every released donor. Call it AFTER the commit. Best effort."""
+    summary = PushSummary()
+    if not matches:
+        return summary
+
+    title, body = build_release_message(
+        reason,
+        blood_type=blood_request.blood_type,
+        hospital_name=_hospital_name(db, blood_request),
+    )
+    user_ids = _user_ids_of_donors(db, matches)
+    sender = client
+    not_configured = False
+
+    for match in matches:
+        user_id = user_ids.get(match.donor_id)
+        if user_id is None:
+            continue
+        if (
+            db.scalar(
+                select(DeviceToken.id).where(DeviceToken.user_id == user_id).limit(1)
+            )
+            is None
+        ):
+            summary.donors_without_devices += 1
+            continue
+
+        if sender is None and not not_configured:
+            try:
+                sender = get_push_client()
+            except PushNotConfiguredError:
+                not_configured = True
+                logger.warning(
+                    "Push notifications are not configured, so donors only get the in-app notification"
+                )
+        if sender is None:
+            summary.donors_not_configured += 1
+            continue
+
+        try:
+            report = send_push_to_user(
+                db,
+                user_id,
+                title,
+                body,
+                data={
+                    "type": RELEASE_NOTIFICATION_TYPE,
+                    "request_id": blood_request.id,
+                    "match_id": match.id,
+                    "reason": reason.value,
+                },
+                client=sender,
+            )
+        except Exception:
+            logger.exception(
+                "Could not tell the donor of match %s that the request closed", match.id
+            )
+            summary.donors_errored += 1
+            continue
+        summary.add(report)
+
+    logger.info(
+        "Request %s closed (%s): push sent to %s devices; %s donors without a device, %s skipped, %s errors",
+        blood_request.id,
+        reason.value,
+        summary.sent,
         summary.donors_without_devices,
         summary.donors_not_configured,
         summary.donors_errored,

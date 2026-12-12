@@ -182,3 +182,14 @@ def get_donor_request(db: Session, match: Match, donor: Donor) -> DonorRequestEn
         hospital=hospital,
         can_respond=can_respond(match, blood_request, donor),
     )
+
+
+def get_request_match(db: Session, match_id: uuid.UUID) -> MatchEntry:
+    """One match with its donor details, in the same form as the matches list."""
+    match, donor, phone = db.execute(
+        select(Match, Donor, User.phone)
+        .join(Donor, Donor.id == Match.donor_id)
+        .join(User, User.id == Donor.user_id)
+        .where(Match.id == match_id)
+    ).one()
+    return MatchEntry(match=match, donor=donor, phone=phone)
