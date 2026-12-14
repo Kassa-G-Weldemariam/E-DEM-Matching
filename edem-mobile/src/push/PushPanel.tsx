@@ -1,14 +1,15 @@
 import { Pressable, Text, View } from "react-native";
 
 import { styles } from "../ui/styles";
+import { usePushStatus } from "./PushProvider";
 import { useNotificationLog } from "./useNotificationLog";
-import { STEP_LABELS, usePushRegistration, type StepKey, type StepStatus } from "./usePushRegistration";
+import { STEP_LABELS, type StepKey, type StepStatus } from "./usePushRegistration";
 
 const ICONS: Record<StepStatus, string> = { todo: "·", working: "…", ok: "✓", failed: "✗" };
 
 /** The push checklist and the notification log. Only mount it in a build that supports push. */
 export function PushPanel() {
-  const { steps, register } = usePushRegistration(true);
+  const { steps, register } = usePushStatus();
   const { lines } = useNotificationLog();
 
   return (

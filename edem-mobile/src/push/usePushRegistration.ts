@@ -16,7 +16,7 @@ export const STEP_LABELS: Record<StepKey, string> = {
   registered: "Registered with the backend",
 };
 
-const freshSteps = (): Steps => ({
+export const freshSteps = (): Steps => ({
   channel: { status: "todo", detail: "" },
   permission: { status: "todo", detail: "" },
   token: { status: "todo", detail: "" },
