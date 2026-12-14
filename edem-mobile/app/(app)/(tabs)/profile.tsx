@@ -1,4 +1,4 @@
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 
@@ -14,15 +14,11 @@ import { errorMessage } from "../../../src/requests/errors";
 import { formatDate } from "../../../src/requests/status";
 import { Banner, Button } from "../../../src/ui/components";
 import { colors } from "../../../src/ui/theme";
-
-const ALERT_STEPS = [
-  "Allow notifications for this app in your phone's settings.",
-  "Set the app's battery use to Unrestricted (or Not optimized), and make sure it is not in your phone's list of sleeping or deep-sleeping apps.",
-  "If you use Do Not Disturb, open the app's notification settings and let Emergency blood requests override it.",
-  "Do not force-stop the app.",
-];
+import { ALERT_STEPS } from "../../../src/push/alertSteps";
 
 export default function ProfileScreen() {
+  const router = useRouter();
+
   const { user, signOut } = useAuth();
   const push = usePushStatus();
   const health = useNotificationHealth();
@@ -122,6 +118,10 @@ export default function ProfileScreen() {
             trackColor={{ true: colors.primary }}
           />
         </View>
+      ) : null}
+
+      {profile ? (
+        <Button label="Edit profile" variant="secondary" onPress={() => router.push("/edit-profile")} />
       ) : null}
 
       <View style={styles.card}>

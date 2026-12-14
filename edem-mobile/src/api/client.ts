@@ -1,15 +1,28 @@
 // Talks to the E-DEM backend. It has no React or Expo code, so it can be tested on its own.
 
+export type FieldError = { field: string; message: string };
+
 export class ApiError extends Error {
   status: number;
   code: string;
+  details: FieldError[]; // per-field messages of a 422, empty otherwise
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details: FieldError[] = []) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
+}
+
+function readDetails(value: unknown): FieldError[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const { field, message } = entry as Record<string, unknown>;
+    return typeof field === "string" && typeof message === "string" ? [{ field, message }] : [];
+  });
 }
 
 export type User = { id: string; email: string; role: string; is_active: boolean };
@@ -28,7 +41,7 @@ export interface SessionStore {
 }
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
-type Envelope = { data?: unknown; error?: { code?: string; message?: string } };
+type Envelope = { data?: unknown; error?: { code?: string; message?: string; details?: unknown } };
 type ClientOptions = { timeoutMs?: number };
 
 export const DEFAULT_TIMEOUT_MS = 15_000;
@@ -97,6 +110,7 @@ export class ApiClient {
       response.status,
       body?.error?.code ?? "HTTP_ERROR",
       body?.error?.message ?? `Request failed (${response.status})`,
+      readDetails(body?.error?.details),
     );
   }
 
@@ -165,6 +179,15 @@ export class ApiClient {
       user: data.user,
     });
     return data.user;
+  }
+
+  /** Creates a donor account. It needs no login: the caller logs in afterwards. */
+  async register(input: { email: string; password: string; phone: string }): Promise<User> {
+    const response = await this.send("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ ...input, role: "donor" }),
+    });
+    return this.parse<User>(response);
   }
 
   me(): Promise<User> {

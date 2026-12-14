@@ -7,6 +7,7 @@ import { AuthProvider } from "../src/auth/AuthProvider";
 import { API_URL_PROBLEM } from "../src/config";
 import { ConfigProblem } from "../src/ui/ConfigProblem";
 import { NotificationNavigator } from "../src/notifications/NotificationNavigator";
+import { ProfileProvider } from "../src/profile/ProfileProvider";
 
 // Show notifications even while the app is open (Android hides them otherwise).
 // Expo Go cannot do remote push, so it is skipped there.
@@ -25,9 +26,11 @@ export default function RootLayout() {
   if (API_URL_PROBLEM) return <ConfigProblem message={API_URL_PROBLEM} />;
   return (
     <AuthProvider>
-      <StatusBar style="auto" />
-      {isExpoGo ? null : <NotificationNavigator />}
-      <Slot />
+      <ProfileProvider>
+        <StatusBar style="auto" />
+        {isExpoGo ? null : <NotificationNavigator />}
+        <Slot />
+      </ProfileProvider>
     </AuthProvider>
   );
 }
