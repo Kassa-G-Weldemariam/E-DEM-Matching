@@ -66,10 +66,41 @@ export type MatchItem = {
 export type MatchesResponse = { items: MatchItem[]; counts: Partial<Record<MatchStatus, number>> };
 export type ActionResult = { match: MatchItem; request: BloodRequest };
 
-export type HospitalProfile = {
+export type BloodBank = {
+  id: string;
   name: string;
+  address: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  distance_km: number | null; // only when the call sent coordinates
+};
+
+export type ApprovalStatus = "pending" | "approved" | "suspended";
+
+export type HospitalProfile = {
+  id: string;
+  blood_bank_id: string;
   blood_bank_name?: string | null;
-  approval_status: "pending" | "approved" | "suspended";
+  name: string;
+  address: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  contact_phone: string;
+  approval_status: ApprovalStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+export type HospitalProfileBody = {
+  blood_bank_id: string;
+  name: string;
+  address: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  contact_phone: string;
 };
 
 export type NewRequestBody = {

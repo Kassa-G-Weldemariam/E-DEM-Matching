@@ -12,35 +12,10 @@ type LoginData = {
 };
 
 /**
- * Logs in against the backend and keeps the tokens in httpOnly cookies. The browser only ever
- * gets the user's name and role back, never a token.
+ * Turns the backend's answer to a login into our answer: the tokens go into httpOnly cookies and the
+ * browser only gets the user's name and role back, never a token. Only hospital accounts are let in for now.
  */
-export async function handleLogin(request: Request, deps: ServerDeps): Promise<Response> {
-  if (!sameOrigin(request)) return problem(403, "FORBIDDEN", CROSS_SITE);
-
-  let email: unknown;
-  let password: unknown;
-  try {
-    ({ email, password } = (await request.json()) as Record<string, unknown>);
-  } catch {
-    return problem(400, "BAD_REQUEST", "Send your email and password as JSON");
-  }
-  if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
-    return problem(400, "BAD_REQUEST", "Enter your email and password");
-  }
-
-  let upstream: Response;
-  try {
-    upstream = await deps.fetchImpl(`${deps.apiUrl}/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ email: email.trim(), password }),
-      cache: "no-store",
-    });
-  } catch {
-    return problem(503, "SERVICE_UNAVAILABLE", "The server cannot be reached right now. Please try again.");
-  }
-
+export async function loginResponse(upstream: Response, deps: ServerDeps): Promise<Response> {
   const text = await upstream.text();
   if (!upstream.ok) {
     // For example "Invalid email or password": the backend's own message is the right one.
@@ -73,6 +48,34 @@ export async function handleLogin(request: Request, deps: ServerDeps): Promise<R
     { success: true, data: { user: { id: user.id, email: user.email, role: user.role } } },
     [accessCookie(access, deps.secure), refreshCookie(refresh, deps.secure)],
   );
+}
+
+export async function handleLogin(request: Request, deps: ServerDeps): Promise<Response> {
+  if (!sameOrigin(request)) return problem(403, "FORBIDDEN", CROSS_SITE);
+
+  let email: unknown;
+  let password: unknown;
+  try {
+    ({ email, password } = (await request.json()) as Record<string, unknown>);
+  } catch {
+    return problem(400, "BAD_REQUEST", "Send your email and password as JSON");
+  }
+  if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
+    return problem(400, "BAD_REQUEST", "Enter your email and password");
+  }
+
+  let upstream: Response;
+  try {
+    upstream = await deps.fetchImpl(`${deps.apiUrl}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ email: email.trim(), password }),
+      cache: "no-store",
+    });
+  } catch {
+    return problem(503, "SERVICE_UNAVAILABLE", "The server cannot be reached right now. Please try again.");
+  }
+  return loginResponse(upstream, deps);
 }
 
 export async function handleLogout(request: Request, deps: ServerDeps): Promise<Response> {

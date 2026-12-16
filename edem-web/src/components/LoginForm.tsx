@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 
 import { readEnvelope } from "@/lib/api/problem";
 
@@ -13,6 +15,7 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const queryClient = useQueryClient();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -25,6 +28,7 @@ export function LoginForm() {
         body: JSON.stringify({ email, password }),
       });
       await readEnvelope(response);
+      queryClient.clear();
       router.replace("/requests");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Something went wrong. Please try again.");
@@ -65,6 +69,11 @@ export function LoginForm() {
       <Button type="submit" busy={busy} className="w-full">
         Log in
       </Button>
+      <p className="text-center text-sm">
+        <Link href="/signup" className="font-semibold text-red-700 hover:underline">
+          Create a hospital account
+        </Link>
+      </p>
     </form>
   );
 }

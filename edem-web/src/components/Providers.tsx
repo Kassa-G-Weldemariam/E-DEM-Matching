@@ -8,18 +8,21 @@ import { ApiProblem } from "@/lib/api/problem";
 
 export function Providers({ children }: { children: ReactNode }) {
   const router = useRouter();
+
   const [client] = useState(() => {
-    function sessionEnded(error: unknown) {
+    // A 401 means the session is over. Everything this tab knew about the hospital is forgotten too,
+    // so the next person to log in on this computer cannot see it.
+    const sessionEnded = (error: unknown) => {
       if (
         error instanceof ApiProblem &&
         error.status === 401 &&
         !window.location.pathname.startsWith("/login")
       ) {
         router.replace("/login");
+        queryClient.clear();
       }
-    }
-
-    return new QueryClient({
+    };
+    const queryClient = new QueryClient({
       queryCache: new QueryCache({ onError: sessionEnded }),
       mutationCache: new MutationCache({ onError: sessionEnded }),
       defaultOptions: {
@@ -32,6 +35,8 @@ export function Providers({ children }: { children: ReactNode }) {
         },
       },
     });
+    return queryClient;
   });
+
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }

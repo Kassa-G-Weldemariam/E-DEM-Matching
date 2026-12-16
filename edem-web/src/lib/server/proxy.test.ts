@@ -87,6 +87,28 @@ describe("who may call", () => {
     const response = await handleProxy(req("/x", { cookie: LOGGED_IN }), ["hospitals", "requests"], deps);
     expect(response.status).toBe(200);
   });
+
+  test("a logged-in hospital can read the public blood bank list", async () => {
+    const { calls, deps } = scripted([ok({ items: [] })]);
+    const response = await handleProxy(
+      req("/x?lat=9.03&lng=38.74&page_size=100", { cookie: LOGGED_IN }),
+      ["blood-banks"],
+      deps,
+    );
+    expect(response.status).toBe(200);
+    expect(calls[0].url).toBe(`${API}/blood-banks?lat=9.03&lng=38.74&page_size=100`);
+  });
+
+  test("blood banks cannot be changed through the proxy", async () => {
+    const { calls, deps } = scripted([]);
+    const response = await handleProxy(
+      req("/x", { method: "POST", cookie: LOGGED_IN, origin: SAME, body: "{}" }),
+      ["blood-banks"],
+      deps,
+    );
+    expect(response.status).toBe(404);
+    expect(calls).toHaveLength(0);
+  });
 });
 
 describe("forwarding", () => {

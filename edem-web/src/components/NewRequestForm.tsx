@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { useCreateRequest } from "@/lib/api/hooks";
+import { useCreateRequest, useHospitalProfile } from "@/lib/api/hooks";
 import { ApiProblem } from "@/lib/api/problem";
 import { BLOOD_TYPES, URGENCIES, type BloodType, type Urgency } from "@/lib/domain/types";
 import {
@@ -30,6 +30,10 @@ export function NewRequestForm() {
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<NewRequestErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+
+  const profile = useHospitalProfile();
+  const approved = profile.data?.approval_status === "approved";
+  const blocked = profile.data !== undefined && !approved;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -58,6 +62,12 @@ export function NewRequestForm() {
   return (
     <form onSubmit={submit} className="mx-auto max-w-2xl space-y-4">
       <h1 className="text-2xl font-extrabold">New blood request</h1>
+      {blocked ? (
+        <Alert tone="warning">
+          Your hospital must be approved by an administrator before you can send blood requests. You can check
+          the status on the Profile page.
+        </Alert>
+      ) : null}
 
       <Card className="space-y-2">
         <p className="text-sm font-semibold">Blood type</p>
@@ -135,7 +145,7 @@ export function NewRequestForm() {
       </Card>
 
       {formError ? <Alert tone="error">{formError}</Alert> : null}
-      <Button type="submit" busy={create.isPending} className="w-full py-3 text-base">
+      <Button type="submit" busy={create.isPending} className="w-full py-3 text-base" disabled={blocked}>
         Send request
       </Button>
     </form>

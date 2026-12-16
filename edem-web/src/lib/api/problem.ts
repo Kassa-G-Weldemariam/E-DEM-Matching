@@ -84,3 +84,8 @@ export async function apiAction<T>(
 ): Promise<{ data: T; message: string | null }> {
   return readFull<T>(await send(path, init));
 }
+
+/** A message that is safe to show to a person, for any kind of error. */
+export function errorText(error: unknown): string {
+  return error instanceof ApiProblem ? error.message : "Something went wrong. Please try again.";
+}

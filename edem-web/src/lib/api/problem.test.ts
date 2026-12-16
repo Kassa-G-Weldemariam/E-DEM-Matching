@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { ApiProblem, apiFetch, readEnvelope, readFull } from "./problem";
+import { ApiProblem, apiFetch, readEnvelope, readFull, errorText } from "./problem";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
@@ -91,5 +91,15 @@ describe("apiFetch", () => {
       vi.fn(async () => Promise.reject(new Error("offline"))),
     );
     await expect(apiFetch("hospitals/requests")).rejects.toMatchObject({ status: 0, code: "NETWORK_ERROR" });
+  });
+});
+
+describe("errorText", () => {
+  test("an ApiProblem shows its own message", () => {
+    expect(errorText(new ApiProblem(409, "X", "Already exists"))).toBe("Already exists");
+  });
+
+  test("any other error gets a plain message", () => {
+    expect(errorText(new Error("boom"))).toBe("Something went wrong. Please try again.");
   });
 });

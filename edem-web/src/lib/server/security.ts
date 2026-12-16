@@ -17,9 +17,13 @@ export function sameOrigin(request: HeaderSource): boolean {
 
 const SEGMENT = /^[A-Za-z0-9_-]+$/;
 
-/** Only the hospital's own endpoints and "who am I" may be reached through the proxy. */
-export function isAllowedPath(segments: string[]): boolean {
+/**
+ * Only the hospital's own endpoints, "who am I", and the public blood bank list (read only) may be
+ * reached through the proxy.
+ */
+export function isAllowedPath(segments: string[], method = "GET"): boolean {
   if (segments.length === 0 || !segments.every((segment) => SEGMENT.test(segment))) return false;
   if (segments[0] === "hospitals") return true;
-  return segments.length === 2 && segments[0] === "auth" && segments[1] === "me";
+  if (segments.length === 2 && segments[0] === "auth" && segments[1] === "me") return true;
+  return segments.length === 1 && segments[0] === "blood-banks" && method === "GET";
 }

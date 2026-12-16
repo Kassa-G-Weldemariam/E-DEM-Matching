@@ -1,8 +1,9 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { useHospitalProfile } from "@/lib/api/hooks";
 import { ApiProblem } from "@/lib/api/problem";
@@ -12,25 +13,33 @@ import { Alert, Button } from "./ui";
 const LINKS = [
   { href: "/requests", label: "Requests" },
   { href: "/requests/new", label: "New request" },
+  { href: "/profile", label: "Profile" },
 ];
 
 export function PortalShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const profile = useHospitalProfile();
   const [leaving, setLeaving] = useState(false);
-  const router = useRouter();
+
+  const noProfile = profile.error instanceof ApiProblem && profile.error.status === 404;
+  const approval = profile.data?.approval_status;
+
+  // A hospital that has not told us about itself yet goes to the setup.
+  useEffect(() => {
+    if (noProfile) router.replace("/setup");
+  }, [noProfile, router]);
 
   async function logOut() {
     setLeaving(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
-      router.push("/login");
+      router.replace("/login");
+      queryClient.clear(); // the next person to log in here must not see this hospital's data
     }
   }
-
-  const approval = profile.data?.approval_status;
-  const noProfile = profile.error instanceof ApiProblem && profile.error.status === 404;
 
   return (
     <div className="min-h-screen">
@@ -60,9 +69,6 @@ export function PortalShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main className="mx-auto max-w-6xl space-y-4 p-4">
-        {noProfile ? (
-          <Alert tone="warning">Your hospital profile is not set up yet, so you cannot send requests.</Alert>
-        ) : null}
         {approval === "pending" ? (
           <Alert tone="warning">
             Your hospital is waiting for approval by an administrator. You cannot send requests yet.
@@ -71,7 +77,7 @@ export function PortalShell({ children }: { children: ReactNode }) {
         {approval === "suspended" ? (
           <Alert tone="error">Your hospital account is suspended. Please contact an administrator.</Alert>
         ) : null}
-        {children}
+        {noProfile ? <p className="text-gray-500">Opening your hospital setup...</p> : children}
       </main>
     </div>
   );

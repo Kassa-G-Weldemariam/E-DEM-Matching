@@ -46,13 +46,13 @@ describe("isAllowedPath", () => {
     [["hospitals", "requests", "8d3c1d4e-8a7b-4c6d-9e0f-1a2b3c4d5e6f", "matches", "m1", "confirm"]],
     [["hospitals", "profile"]],
     [["auth", "me"]],
+    [["blood-banks"]],
   ])("%j is allowed", (segments) => {
     expect(isAllowedPath(segments)).toBe(true);
   });
 
   test.each([
     [[]],
-    [["blood-banks"]],
     [["admin", "users"]],
     [["auth", "login"]],
     [["auth"]],
@@ -64,5 +64,11 @@ describe("isAllowedPath", () => {
     [["hospitals", "a b"]],
   ])("%j is refused", (segments) => {
     expect(isAllowedPath(segments)).toBe(false);
+  });
+
+  test("the blood bank list is read-only and has no sub-paths", () => {
+    expect(isAllowedPath(["blood-banks"], "GET")).toBe(true);
+    expect(isAllowedPath(["blood-banks"], "POST")).toBe(false);
+    expect(isAllowedPath(["blood-banks", "profile"])).toBe(false);
   });
 });

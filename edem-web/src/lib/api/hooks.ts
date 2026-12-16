@@ -13,6 +13,8 @@ import type {
   NewRequestBody,
   Page,
   RequestStatus,
+  BloodBank,
+  HospitalProfileBody,
 } from "../domain/types";
 import { apiAction, apiFetch } from "./problem";
 
@@ -111,5 +113,31 @@ export function useCancelRequest(requestId: string) {
   return useMutation({
     mutationFn: () => apiAction<BloodRequest>(`hospitals/requests/${requestId}/cancel`, { method: "POST" }),
     onSettled: refresh,
+  });
+}
+
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+/** The approved blood banks, nearest first when the hospital's location is known. */
+export function useBloodBanks(coordinates: { latitude: number; longitude: number } | null) {
+  const where = coordinates ? `&lat=${coordinates.latitude}&lng=${coordinates.longitude}` : "";
+  return useQuery({
+    queryKey: [
+      "blood-banks",
+      coordinates ? [round(coordinates.latitude), round(coordinates.longitude)] : null,
+    ],
+    queryFn: () => apiFetch<Page<BloodBank>>(`blood-banks?page_size=100${where}`),
+    staleTime: 60_000,
+  });
+}
+
+/** Creating the profile is a POST, correcting it later a PUT with every field. */
+export function useSaveProfile(mode: "create" | "edit") {
+  return useMutation({
+    mutationFn: (body: HospitalProfileBody) =>
+      apiAction<HospitalProfile>("hospitals/profile", {
+        method: mode === "create" ? "POST" : "PUT",
+        body: JSON.stringify(body),
+      }),
   });
 }

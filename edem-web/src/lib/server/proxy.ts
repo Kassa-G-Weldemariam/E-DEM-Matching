@@ -36,7 +36,7 @@ async function passThrough(upstream: Response, cookies: string[]): Promise<Respo
  * refreshed once, invisibly, and the call is repeated.
  */
 export async function handleProxy(request: Request, segments: string[], deps: ServerDeps): Promise<Response> {
-  if (!isAllowedPath(segments)) return problem(404, "NOT_FOUND", "Not found");
+  if (!isAllowedPath(segments, request.method)) return problem(404, "NOT_FOUND", "Not found");
   if (!METHODS.has(request.method)) return problem(405, "METHOD_NOT_ALLOWED", "Method not allowed");
   if (request.method !== "GET" && !sameOrigin(request)) {
     return problem(403, "FORBIDDEN", "Requests from other sites are not allowed");
